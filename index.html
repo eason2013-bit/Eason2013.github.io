@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>我的自訂點餐/讀卡系統</title>
+    <script src="https://unpkg.com/html5-qrcode"></script>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; text-align: center; background-color: #f8f9fa; margin: 0; padding: 20px; color: #333; }
+        .container { max-width: 500px; margin: 0 auto; background: white; border-radius: 12px; padding: 20px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
+        #reader { width: 100%; border-radius: 8px; overflow: hidden; background: #000; }
+        .result-box { margin-top: 20px; padding: 15px; border-radius: 8px; background: #e9ecef; font-size: 1.1rem; min-height: 50px; }
+        .setup-box { margin-top: 20px; padding: 15px; border-radius: 8px; background: #fff3cd; border: 1px solid #ffeeba; display: none; }
+        input { width: 80%; padding: 8px; margin: 5px 0; border: 1px solid #ccc; border-radius: 4px; font-size: 1rem; }
+        button { background: #007bff; color: white; border: none; padding: 10px 20px; border-radius: 4px; cursor: pointer; font-size: 1rem; margin-top: 10px; }
+        button:hover { background: #0056b3; }
+        .price { color: #dc3545; font-weight: bold; font-size: 1.4rem; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>🏪 自訂商品掃描系統</h2>
+    <p>請對準商品的條碼或 QR Code</p>
+    
+    <div id="reader"></div>
+    
+    <div class="result-box" id="result">準備就緒，請開始掃描...</div>
+    
+    <div class="setup-box" id="setupBox">
+        <h4 style="margin: 0 0 10px 0; color: #856404;">🔍 發現新條碼！請設定商品資訊</h4>
+        <p>條碼編號: <span id="newBarcode" style="font-weight: bold;"></span></p>
+        <input type="text" id="prodName" placeholder="請輸入商品名稱 (例如：紅茶)"><br>
+        <input type="number" id="prodPrice" placeholder="請輸入售價 (例如：30)"><br>
+        <button onclick="saveProduct()">儲存商品</button>
+    </div>
+</div>
+
+<script>
+    let currentBarcode = ""; // 紀錄當前掃描到的條碼
+
+    // 1. 當掃描成功時觸發
+    function onScanSuccess(decodedText) {
+        // 如果跟上一次掃描的一樣，就先不重複觸發
+        if (decodedText === currentBarcode && document.getElementById('setupBox').style.display === 'block') {
+            return;
+        }
+        
+        currentBarcode = decodedText;
+        
+        // 從瀏覽器記憶體（localStorage）抓取商品資料
+        let products = JSON.parse(localStorage.getItem('myProducts')) || {};
+        
+        if (products[currentBarcode]) {
+            // 如果資料庫有這個商品，直接顯示名字和價格
+            let item = products[currentBarcode];
+            document.getElementById('result').innerHTML = `
+                <span style="color: #28a745; font-weight: bold;">✅ 讀取成功</span><br>
+                <span style="font-size: 1.3rem;">${item.name}</span><br>
+                價格：<span class="price">$${item.price}</span> 元
+            `;
+            document.getElementById('setupBox').style.display = 'none'; // 隱藏設定區
+        } else {
+            // 如果沒有這個商品，提示使用者設定
+            document.getElementById('result').innerHTML = `⚠️ 找不到此商品，請在下方建立資料。`;
+            document.getElementById('newBarcode').innerText = currentBarcode;
+            document.getElementById('prodName').value = "";
+            document.getElementById('prodPrice').value = "";
+            document.getElementById('setupBox').style.display = 'block'; // 顯示設定區
+        }
+    }
+
+    // 2. 儲存商品資料
+    function saveProduct() {
+        let name = document.getElementById('prodName').value.trim();
+        let price = document.getElementById('prodPrice').value.trim();
+        
+        if (!name || !price) {
+            alert("名稱和價格都要填寫喔！");
+            return;
+        }
+        
+        // 取出舊資料，加入新資料，再存回去
+        let products = JSON.parse(localStorage.getItem('myProducts')) || {};
+        products[currentBarcode] = {
+            name: name,
+            price: parseInt(price)
+        };
+        
+        localStorage.setItem('myProducts', JSON.stringify(products));
+        alert("商品儲存成功！");
+        
+        // 重新觸發一次顯示畫面
+        onScanSuccess(currentBarcode);
+    }
+
+    function onScanFailure(error) {
+        // 忽略對焦失敗的訊息
+    }
+
+    // 3. 初始化掃描器
+    let html5QrcodeScanner = new Html5QrcodeScanner(
+        "reader", { fps: 10, qrbox: {width: 250, height: 250} }
+    );
+    html5QrcodeScanner.render(onScanSuccess, onScanFailure);
+</script>
+
+</body>
+</html>
